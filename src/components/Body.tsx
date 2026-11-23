@@ -136,7 +136,12 @@ export function Body({ syncStatus }: { syncStatus: ReactNode }) {
 				id: existing?.id ?? crypto.randomUUID(),
 				account_id: accountId,
 				date,
-				weight_kg: inRange(Number(draft.weight_kg), 25, 400, "Weight (kg)"),
+				weight_kg: inRange(
+					Number(draft.weight_kg.replace(",", ".")),
+					25,
+					400,
+					"Weight (kg)",
+				),
 				...optional,
 				skinfold_1_mm: skinfolds[0] ? Number(skinfolds[0]) : null,
 				skinfold_2_mm: skinfolds[1] ? Number(skinfolds[1]) : null,
@@ -274,11 +279,10 @@ export function Body({ syncStatus }: { syncStatus: ReactNode }) {
 							label="Weight"
 							name="weight"
 							unit="kg"
-							type="number"
+							type="text"
 							inputMode="decimal"
-							min="25"
-							max="400"
-							step="0.1"
+							pattern="[0-9]+([.,][0-9]0*)?"
+							title="Enter a weight in increments of 0.1 kg, using a comma or a dot."
 							required
 							value={draft.weight_kg}
 							placeholder="e.g. 86.5"

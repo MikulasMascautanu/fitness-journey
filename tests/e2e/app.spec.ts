@@ -24,7 +24,7 @@ test('body logging, same-date overwrite, and reload persistence', async ({ page 
   await expect(page.locator('.estimate')).toContainText('Male table · age 30–39 on entry date · 50 mm total');
   await page.getByRole('button', { name: 'Update entry', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Updated your entry' })).toBeVisible();
-  await page.getByLabel('Weight', { exact: true }).fill('85.2');
+  await page.getByLabel('Weight', { exact: true }).fill('85,2');
   await page.getByRole('button', { name: 'Update entry', exact: true }).click();
   await expect(page.locator('.summary-primary .big-number')).toHaveText('85.2kg');
   await page.reload();
