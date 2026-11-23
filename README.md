@@ -23,6 +23,15 @@ Open the printed local URL. **Explore the demo** works without a backend. It con
 
 Apply [`supabase/migrations/202611010001_portion_settings.sql`](supabase/migrations/202611010001_portion_settings.sql) before deploying the Portions tab. It adds a directory of user-chosen names and raw ingredient weights that registered users can read, with inserts and updates restricted to the row's owner. Profiles and health records remain private.
 
+For a linked hosted project, explicitly target it with `--remote`. Preview the pending migrations, then apply them:
+
+```sh
+npm exec --yes -- supabase db push --remote --dry-run
+npm exec --yes -- supabase db push --remote
+```
+
+The dry run does not apply migrations. Current Supabase CLI versions default database commands to the local stack; a connection-refused error at `127.0.0.1:54322` means that local stack is not running. `--remote` uses the linked hosted project.
+
 No Supabase project or Google OAuth credentials are included in the repository. Real Google sign-in and database policy verification require the above setup.
 
 ## Build and check
