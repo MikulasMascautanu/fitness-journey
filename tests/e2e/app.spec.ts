@@ -33,7 +33,14 @@ test('body logging, same-date overwrite, and reload persistence', async ({ page 
   await expect(page.locator('.estimate-value')).toHaveText('21.5%');
   await expect(page.locator('tbody tr')).toHaveCount(7);
   await page.getByRole('button', { name: 'Waist', exact: true }).click();
-  await expect(page.getByRole('img', { name: /Waist history/ })).toBeVisible();
+  const chart = page.getByRole('group', { name: /Waist history/ });
+  const point = chart.getByRole('img').last();
+  if (test.info().project.name === 'mobile') await point.tap();
+  else await point.hover();
+  await expect(page.getByRole('tooltip').locator('strong')).toHaveText('90 cm');
+  await point.focus();
+  await point.press('Escape');
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
 });
 
 test('nutrition settings and daily logging persist', async ({ page }) => {

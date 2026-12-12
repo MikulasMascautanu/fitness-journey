@@ -237,6 +237,7 @@ export function Body({ syncStatus }: { syncStatus: ReactNode }) {
 					</label>
 				)}
 				<LineChart
+					key={metric}
 					points={points}
 					label={selected.label}
 					unit={selected.unit}

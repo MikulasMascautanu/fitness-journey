@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, useState } from "react";
 import { formatDate, localDate, recentDates } from "../lib/calculations";
 import type { CycleEntry, FoodDay } from "../lib/types";
 
@@ -24,6 +24,8 @@ export function LineChart({
 	periods?: CycleEntry[];
 }) {
 	const gradient = useId();
+	const [hoveredDate, setHoveredDate] = useState<string>();
+	const [focusedDate, setFocusedDate] = useState<string>();
 	if (!points.length)
 		return (
 			<div className="chart-empty">
@@ -71,100 +73,129 @@ export function LineChart({
 	const labelIndices = [
 		...new Set([0, Math.floor((sorted.length - 1) / 2), sorted.length - 1]),
 	];
+	const active = sorted.find((point) => point.date === (hoveredDate ?? focusedDate));
 	return (
-		<svg
-			className="chart"
-			viewBox={`0 0 ${w} ${h}`}
-			role="img"
-			aria-label={`${label} history. ${sorted.length} entries, from ${number(first.value)} ${unit} on ${formatDate(first.date, true)} to ${number(last.value)} ${unit} on ${formatDate(last.date, true)}.${bands.length ? ` Shaded areas show ${bands.length} logged period ${bands.length === 1 ? "range" : "ranges"}.` : ""}`}
-		>
-			<defs>
-				<linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
-					<stop offset="0%" stopColor="var(--accent)" stopOpacity=".12" />
-					<stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
-				</linearGradient>
-			</defs>
-			{[0, 1, 2, 3].map((i) => {
-				const value = min + ((max - min) * i) / 3;
-				return (
-					<g key={i}>
-						<line
-							x1={left}
-							x2={w - right}
-							y1={y(value)}
-							y2={y(value)}
-							stroke="var(--border)"
-							strokeDasharray="3 4"
-						/>
-						<text x={left - 12} y={y(value) + 3} textAnchor="end">
-							{number(value)}
-						</text>
-					</g>
-				);
-			})}
-			{bands.map(({ id, from, width, period }) => (
-				<rect
-					key={id}
-					x={from}
-					y={top}
-					width={width}
-					height={h - top - bottom}
-					fill="var(--period-band)"
-				>
-					<title>
-						Period: {formatDate(period.start_date, true)}
-						{period.end_date ? `–${formatDate(period.end_date, true)}` : "–ongoing"}
-					</title>
-				</rect>
-			))}
-			{sorted.length > 1 && (
+		<div className="trend-chart" onKeyDown={(event) => {
+			if (event.key === "Escape") {
+				setHoveredDate(undefined);
+				setFocusedDate(undefined);
+			}
+		}}>
+			<svg
+				className="chart"
+				viewBox={`0 0 ${w} ${h}`}
+				role="group"
+				aria-label={`${label} history. ${sorted.length} entries, from ${number(first.value)} ${unit} on ${formatDate(first.date, true)} to ${number(last.value)} ${unit} on ${formatDate(last.date, true)}.${bands.length ? ` Shaded areas show ${bands.length} logged period ${bands.length === 1 ? "range" : "ranges"}.` : ""}`}
+			>
+				<defs>
+					<linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
+						<stop offset="0%" stopColor="var(--accent)" stopOpacity=".12" />
+						<stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
+					</linearGradient>
+				</defs>
+				{[0, 1, 2, 3].map((i) => {
+					const value = min + ((max - min) * i) / 3;
+					return (
+						<g key={i}>
+							<line
+								x1={left}
+								x2={w - right}
+								y1={y(value)}
+								y2={y(value)}
+								stroke="var(--border)"
+								strokeDasharray="3 4"
+							/>
+							<text x={left - 12} y={y(value) + 3} textAnchor="end">
+								{number(value)}
+							</text>
+						</g>
+					);
+				})}
+				{bands.map(({ id, from, width, period }) => (
+					<rect
+						key={id}
+						x={from}
+						y={top}
+						width={width}
+						height={h - top - bottom}
+						fill="var(--period-band)"
+					>
+						<title>
+							Period: {formatDate(period.start_date, true)}
+							{period.end_date ? `–${formatDate(period.end_date, true)}` : "–ongoing"}
+						</title>
+					</rect>
+				))}
+				{sorted.length > 1 && (
+					<path
+						d={`${line} L${x(last.date)},${h - bottom} L${x(first.date)},${h - bottom} Z`}
+						fill={`url(#${gradient})`}
+					/>
+				)}
 				<path
-					d={`${line} L${x(last.date)},${h - bottom} L${x(first.date)},${h - bottom} Z`}
-					fill={`url(#${gradient})`}
-				/>
-			)}
-			<path
-				d={line}
-				fill="none"
-				stroke="var(--accent)"
-				strokeWidth="2.2"
-				strokeLinejoin="round"
-				strokeLinecap="round"
-			/>
-			{sorted.map((p, i) => (
-				<circle
-					key={p.date}
-					cx={x(p.date)}
-					cy={y(p.value)}
-					r={i === sorted.length - 1 ? 4 : 2.5}
-					fill="var(--surface)"
+					d={line}
+					fill="none"
 					stroke="var(--accent)"
-					strokeWidth="1.8"
-				>
-					<title>
-						{formatDate(p.date, true)}: {number(p.value)} {unit}
-					</title>
-				</circle>
-			))}
-			{labelIndices.map((i) => (
-				<text
-					key={i}
-					x={x(sorted[i].date)}
-					y={h - 6}
-					textAnchor={
-						sorted.length === 1
-							? "middle"
-							: i === 0
-								? "start"
-								: i === sorted.length - 1
-									? "end"
-									: "middle"
-					}
-				>
-					{formatDate(sorted[i].date)}
-				</text>
-			))}
-		</svg>
+					strokeWidth="2.2"
+					strokeLinejoin="round"
+					strokeLinecap="round"
+				/>
+				{sorted.map((p, i) => (
+					<g key={p.date}
+						tabIndex={0}
+						role="img"
+						aria-label={`${formatDate(p.date, true)}, ${label} ${number(p.value)} ${unit}`}
+						onPointerEnter={(event) => {
+							if (event.pointerType !== "touch") setHoveredDate(p.date);
+						}}
+						onPointerLeave={() => setHoveredDate(undefined)}
+						onClick={(event) => event.currentTarget.focus()}
+						onFocus={() => setFocusedDate(p.date)}
+						onBlur={() => setFocusedDate(undefined)}
+					>
+						<circle cx={x(p.date)} cy={y(p.value)} r={14} fill="transparent" />
+						<circle
+							cx={x(p.date)}
+							cy={y(p.value)}
+							r={active === p ? 5 : i === sorted.length - 1 ? 4 : 2.5}
+							fill="var(--surface)"
+							stroke="var(--accent)"
+							strokeWidth="1.8"
+						/>
+					</g>
+				))}
+				{labelIndices.map((i) => (
+					<text
+						key={i}
+						x={x(sorted[i].date)}
+						y={h - 6}
+						textAnchor={
+							sorted.length === 1
+								? "middle"
+								: i === 0
+									? "start"
+									: i === sorted.length - 1
+										? "end"
+										: "middle"
+						}
+					>
+						{formatDate(sorted[i].date)}
+					</text>
+				))}
+			</svg>
+			{active && (
+				<div className="trend-tooltip" role="tooltip" style={{
+					left: `clamp(5rem, ${x(active.date) / w * 100}%, calc(100% - 5rem))`,
+					top: `${y(active.value) / h * 100}%`,
+					transform: y(active.value) < h / 2
+						? "translate(-50%, 10px)"
+						: "translate(-50%, calc(-100% - 10px))",
+				}}>
+					{formatDate(active.date, true)}
+					<strong>{number(active.value)} {unit}</strong>
+				</div>
+			)}
+		</div>
 	);
 }
 

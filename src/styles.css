@@ -783,6 +783,24 @@ input::placeholder {
 	font-size: 9px;
 	fill: var(--muted);
 }
+.trend-chart {
+	position: relative;
+}
+.trend-tooltip {
+	position: absolute;
+	width: 10rem;
+	padding: 6px 10px;
+	border: 1px solid var(--border);
+	border-radius: 8px;
+	background: var(--surface);
+	color: var(--text);
+	font-size: 13px;
+	text-align: center;
+	pointer-events: none;
+}
+.trend-tooltip strong {
+	display: block;
+}
 .chart-caption {
 	display: flex;
 	justify-content: space-between;
