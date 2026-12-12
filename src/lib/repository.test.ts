@@ -29,6 +29,56 @@ function deferred() {
   return { promise, resolve };
 }
 
+describe('recipe queue cleanup after reverting the feature', () => {
+  const retired = {
+    table: 'recipes', record: { id: 'old-recipe', account_id: 'alice', title: 'Saved draft', photo: 'data:image/jpeg;base64,YWJj' },
+    key: 'recipe:old-recipe', revision: 'old-recipe-revision',
+  };
+  const pendingFood: PendingWrite = { table: 'food_days', record: food(2100), key: 'food:2026-10-13', revision: 'food-revision' };
+
+  it('discards queued recipe writes and syncs the remaining health records', async () => {
+    const storage = memory(); const remote = server();
+    const cache = { ...emptySnapshot(), profile, food: [food(2100)], recipes: [retired.record], pending: [retired, pendingFood] } as unknown as Snapshot;
+    await storage.save('alice', cache);
+    const repo = new Repository('alice', storage, remote); await repo.load();
+    expect(repo.snapshot.pending).toEqual([pendingFood]);
+    expect((await storage.load('alice'))?.pending).toEqual([pendingFood]);
+    await repo.sync();
+    expect(remote.writes).toEqual([pendingFood]);
+    expect(repo.snapshot.pending).toEqual([]);
+    expect(repo.snapshot.food).toEqual([food(2100)]);
+    const reloaded = new Repository('alice', storage, remote); await reloaded.load(); await reloaded.sync();
+    expect(reloaded.snapshot.pending).toEqual([]);
+    expect(Object.hasOwn(reloaded.snapshot, 'archivedPending')).toBe(false);
+    expect(Object.hasOwn(reloaded.snapshot, 'recipes')).toBe(false);
+  });
+
+  it('checks the latest stored queue after another tab adds an obsolete write during a download', async () => {
+    const storage = memory();
+    storage.update = async (id, transform) => {
+      const next = transform(await storage.load(id) ?? emptySnapshot());
+      await storage.save(id, next);
+      return next;
+    };
+    const remote = server(); const started = deferred(); const release = deferred();
+    remote.pull = async () => { started.resolve(); await release.promise; return emptySnapshot(); };
+    const repo = new Repository('alice', storage, remote); await repo.load();
+    const syncing = repo.sync(); await started.promise;
+    await storage.save('alice', { ...emptySnapshot(), pending: [retired, pendingFood] } as unknown as Snapshot);
+    release.resolve(); await syncing;
+    expect(repo.snapshot.pending).toEqual([pendingFood]);
+    expect(repo.snapshot.food).toEqual([food(2100)]);
+  });
+
+  it('preserves pending health records when persisting the cleanup fails', async () => {
+    const storage = memory();
+    await storage.save('alice', { ...emptySnapshot(), pending: [retired, pendingFood] } as unknown as Snapshot);
+    const repo = new Repository('alice', { ...storage, async save() { throw new Error('Quota exceeded'); } }, server());
+    await expect(repo.load()).rejects.toThrow(/Quota/);
+    expect((await storage.load('alice'))?.pending).toEqual([retired, pendingFood]);
+  });
+});
+
 describe('account storage and offline synchronization', () => {
   it('overwrites the same date and survives reloads while offline', async () => {
     const storage = memory(); const remote = server();

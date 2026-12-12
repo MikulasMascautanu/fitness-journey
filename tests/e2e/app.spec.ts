@@ -336,3 +336,51 @@ test('saving from two tabs preserves both sets of entries', async ({ page, conte
   await page.getByRole('link', { name: 'Body', exact: true }).click();
   await expect(page.getByLabel('Weight', { exact: true })).toHaveValue('84.1');
 });
+
+test('removed recipe writes are discarded from the browser queue and health saves still work', async ({ page }) => {
+  await demo(page);
+  await page.evaluate(async () => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('fit-log-v1', 2);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const transaction = database.transaction('accounts', 'readwrite');
+    const store = transaction.objectStore('accounts');
+    const request = store.get('demo');
+    request.onsuccess = () => {
+      const recipe = { id: 'retired-recipe', account_id: 'demo', title: 'A saved idea' };
+      store.put({ ...request.result, recipes: [recipe], pending: [{ table: 'recipes', record: recipe, key: 'recipe:retired-recipe', revision: 'retired-revision' }] }, 'demo');
+    };
+    await new Promise<void>((resolve, reject) => { transaction.oncomplete = () => resolve(); transaction.onerror = () => reject(transaction.error); });
+    database.close();
+  });
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Body', exact: true })).toBeVisible();
+  await expect(page.locator('.pending-note')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Nutrition', exact: true }).click();
+  await page.getByRole('spinbutton', { name: 'Calories', exact: true }).fill('2345');
+  await page.getByRole('spinbutton', { name: 'Protein', exact: true }).fill('150');
+  await page.getByRole('spinbutton', { name: 'Carbs', exact: true }).fill('260');
+  await page.getByRole('spinbutton', { name: 'Fat', exact: true }).fill('70');
+  await page.getByRole('button', { name: 'Save day', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Saved your nutrition' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('spinbutton', { name: 'Calories', exact: true })).toHaveValue('2345');
+  const cached = await page.evaluate(async () => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('fit-log-v1', 2);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      return await new Promise<{ pending: unknown[] }>((resolve, reject) => {
+        const request = database.transaction('accounts', 'readonly').objectStore('accounts').get('demo');
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    } finally { database.close(); }
+  });
+  expect(cached.pending).toEqual([]);
+  expect(Object.hasOwn(cached, 'archivedPending')).toBe(false);
+});
