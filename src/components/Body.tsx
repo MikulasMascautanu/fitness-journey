@@ -94,6 +94,9 @@ export function Body({ syncStatus }: { syncStatus: ReactNode }) {
 			estimateError = errorMessage(error);
 		}
 	}
+	function previousValue(key: keyof Draft) {
+		return body.find((entry) => entry.date < date && entry[key] != null)?.[key]?.toString();
+	}
 	function changeDate(value: string) {
 		setDate(value);
 		setDraft(draftFor(body.find((x) => x.date === value)));
@@ -286,7 +289,7 @@ export function Body({ syncStatus }: { syncStatus: ReactNode }) {
 							title="Enter a weight in increments of 0.1 kg, using a comma or a dot."
 							required
 							value={draft.weight_kg}
-							placeholder="e.g. 86.5"
+							placeholder={previousValue("weight_kg") ?? "e.g. 86.5"}
 							onChange={(e) => update("weight_kg", e.target.value)}
 						/>
 					</div>
@@ -305,7 +308,7 @@ export function Body({ syncStatus }: { syncStatus: ReactNode }) {
 									min="0.1"
 									max="300"
 									step="0.1"
-									placeholder="—"
+									placeholder={previousValue(key) ?? "—"}
 									value={draft[key]}
 									onChange={(e) => update(key, e.target.value)}
 								/>
@@ -329,7 +332,7 @@ export function Body({ syncStatus }: { syncStatus: ReactNode }) {
 										min="1"
 										max="100"
 										step="0.1"
-										placeholder="—"
+										placeholder={previousValue(key) ?? "—"}
 										value={draft[key]}
 										onChange={(e) => update(key, e.target.value)}
 									/>

@@ -34,4 +34,4 @@ TBD - very minor bug, ignore for now.
 
 4. [x] In the Body tab, in the graph, uisers should be able to hover points which will show them tooltp of the record, be it weight, body fat or whatever the value is.
 
-5. In the LOG AN ENTRY section, Weight input shows last weight in light grey font. I want the same feature for the MEaurements and Skinfold readings so that user can see what were the last values that were entered.
+5. [x] In the LOG AN ENTRY section, Weight input shows last weight in light grey font. I want the same feature for the MEaurements and Skinfold readings so that user can see what were the last values that were entered.

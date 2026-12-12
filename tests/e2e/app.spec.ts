@@ -43,6 +43,33 @@ test('body logging, same-date overwrite, and reload persistence', async ({ page 
   await expect(page.getByRole('tooltip')).toHaveCount(0);
 });
 
+test('body logging hints use the last reading for each field before the selected date', async ({ page }) => {
+  await demo(page);
+  const field = (label: string) => page.getByLabel(label, { exact: true });
+  const save = page.getByRole('button', { name: 'Save entry', exact: true });
+  await field('Date').fill('2020-03-01');
+  await field('Weight').fill('80');
+  await field('Waist').fill('88.5');
+  for (const [site, reading] of Object.entries({ Biceps: '10', Triceps: '15', Subscapular: '12', Suprailiac: '13' })) {
+    await field(site).fill(reading);
+  }
+  await save.click();
+  await expect(page.getByRole('heading', { name: 'Update your entry' })).toBeVisible();
+
+  await field('Date').fill('2020-03-02');
+  await field('Weight').fill('79.8');
+  await save.click();
+  await expect(page.getByRole('heading', { name: 'Update your entry' })).toBeVisible();
+  await field('Date').fill('2020-03-03');
+  for (const [label, hint] of Object.entries({ Weight: '79.8', Waist: '88.5', Biceps: '10', Triceps: '15', Subscapular: '12', Suprailiac: '13' })) {
+    await expect(field(label)).toHaveAttribute('placeholder', hint);
+    await expect(field(label)).toHaveValue('');
+  }
+  await field('Date').fill('2020-02-29');
+  await expect(field('Waist')).toHaveAttribute('placeholder', '—');
+  await expect(field('Biceps')).toHaveAttribute('placeholder', '—');
+});
+
 test('nutrition settings and daily logging persist', async ({ page }) => {
   await demo(page);
   await page.getByRole('link', { name: 'Nutrition', exact: true }).click();
